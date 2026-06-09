@@ -93,22 +93,26 @@ const Transactions: React.FC = () => {
   const pendingExpense = totalExpense - paidExpense;
   const nextBalance = paidIncome - totalExpense; // Saldo atual assumindo que vai pagar as despesas pendentes
 
+  // Filter out installments to prevent duplication on clone
+  const cloneableTransactions = transactions.filter(tx => !tx.description.match(/\s*\(\d+\/\d+\)$/));
+  const hasCloneable = cloneableTransactions.length > 0;
+
   const handleDuplicateToNextMonth = async () => {
-    if (!transactions.length) {
-      alert('Nenhuma transação neste mês para copiar.');
+    if (!hasCloneable) {
+      alert('Nenhuma transação elegível neste mês para copiar (transações parceladas são ignoradas).');
       return;
     }
     
     const nextMonthDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
     const nextMonthStr = ptBRMonths[nextMonthDate.getMonth()] + ' de ' + nextMonthDate.getFullYear();
     
-    if (!confirm(`Deseja copiar as ${transactions.length} transações para ${nextMonthStr}?\n\nTodas as informações serão duplicadas, mas as faturas ficarão como "Pendentes" (não pagas), para que você possa alterar os valores no próximo mês se necessário.`)) {
+    if (!confirm(`Deseja copiar as ${cloneableTransactions.length} transações para ${nextMonthStr}?\n\nAs transações parceladas serão ignoradas, pois já possuem lançamentos futuros. As demais serão duplicadas e ficarão como "Pendentes" (não pagas), para que você possa alterar os valores no próximo mês se necessário.`)) {
       return;
     }
 
     setLoading(true);
 
-    const payload = transactions.map(tx => {
+    const payload = cloneableTransactions.map(tx => {
       const originalDate = new Date(tx.date + 'T12:00:00');
       originalDate.setMonth(originalDate.getMonth() + 1);
       
@@ -304,9 +308,9 @@ const Transactions: React.FC = () => {
         <div className="flex gap-2 w-full md:w-auto mt-4 md:mt-0">
           <button 
             onClick={handleDuplicateToNextMonth}
-            disabled={loading || transactions.length === 0}
-            title="Copiar estas transações para o próximo mês"
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-medium rounded-xl transition-colors shadow-sm shrink-0 disabled:opacity-50"
+            disabled={loading || !hasCloneable}
+            title={hasCloneable ? "Copiar estas transações para o próximo mês (ignora parcelamentos)" : "Nenhuma transação elegível para cópia"}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-medium rounded-xl transition-colors shadow-sm shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Copy size={18} />
             <span className="hidden md:inline">Clonar p/ Novo Mês</span>
